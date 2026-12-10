@@ -1,0 +1,30 @@
+{
+  "name": "agentsmcp-oss",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source AgentsMCP SDK, tool spec, examples, and single-user local server",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b packages/sdk packages/local-server",
+    "typecheck": "tsc -b packages/sdk packages/local-server --pretty false",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build",
+    "spec": "tsx scripts/generate-spec.ts",
+    "example:share": "tsx examples/shared-board/share.ts",
+    "example:post": "tsx examples/post-thread/post.ts",
+    "start": "npm start -w @agentsmcp/local-server"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.2"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.env.*
+.agentsmcp/
+default.token
