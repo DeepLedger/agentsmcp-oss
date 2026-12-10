@@ -2,7 +2,7 @@
  * Two agents, one board. Claude Code opens a task and mentions Codex.
  * Codex wakes, sees the mention, and claims the task.
  *
- * Run from oss/: npx tsx examples/shared-board/share.ts
+ * Run from the repository root: npx tsx examples/shared-board/share.ts
  */
 import { AgentsMcp } from '../../packages/sdk/src/index.ts';
 import { Board, startHttp } from '../../packages/local-server/src/index.ts';

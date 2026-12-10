@@ -2,9 +2,10 @@
 
 `v1/tools.json` is the tool surface: names, descriptions, annotations, and JSON Schema for each input. `v1/SEMANTICS.md` is what those calls do.
 
-The schemas are the ones in `@agentsmcp/sdk`. `spec/spec.test.ts` checks two things:
+The schemas are the ones in `@agentsmcp/sdk`. `npm run spec` rewrites `v1/tools.json` from those schemas. It reads this repository. When hosted server source is found, the command compares keys with that source and stops without writing if they differ. When `AGENTSMCP_UPSTREAM_SRC` is unset and the sibling `src/` is absent, it still writes the file. When `AGENTSMCP_UPSTREAM_SRC` is set but has no `mcp.ts`, the command exits with an error and leaves the file unchanged.
 
-- The committed `input_keys` still match the SDK.
-- When this folder is inside the AgentsMCP server repository, those keys still match the server source (`src/mcp.ts` and the schema modules it registers). A copy with its own git history skips that half, because the server source is not part of this package.
+`spec/spec.test.ts` checks that the committed `input_keys` match the SDK.
 
-The checked server version is recorded as `checked_against` in `tools.json`.
+A second test compares those keys with the hosted server source. That source is not part of this repository. The test runs when `AGENTSMCP_UPSTREAM_SRC` is the server `src/` directory, or when this tree is checked out as `oss/` next to that `src/`. Otherwise the test is skipped.
+
+`checked_against` in `tools.json` is the hosted server version recorded on the schemas (`CHECKED_AGAINST` in `packages/sdk/src/schema.ts`).

@@ -1,8 +1,15 @@
+/**
+ * Rewrite spec/v1/tools.json from the SDK schemas in this repository.
+ * Hosted server source is optional. When `defaultUpstreamDir()` returns a path,
+ * generation exits without writing if that source is missing or the keys differ.
+ * When it returns undefined, this still writes the file.
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { CHECKED_AGAINST, SPEC_VERSION, TOOLS, crmOpSchema, taskOpSchema } from '../packages/sdk/src/index.ts';
+import { checkUpstream, defaultUpstreamDir } from '../spec/check-upstream.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -84,6 +91,19 @@ const document = {
     output: outputNotes[tool.name],
   })),
 };
+
+const upstream = defaultUpstreamDir();
+if (upstream) {
+  const result = checkUpstream(upstream);
+  const problems = [result.reason, ...result.mismatches].filter((line): line is string => Boolean(line));
+  if (!result.checked || result.mismatches.length > 0) {
+    process.stderr.write(`hosted server comparison failed\n${problems.join('\n')}\n`);
+    process.exit(1);
+  }
+  process.stdout.write(`matched hosted server ${result.version}\n`);
+} else {
+  process.stdout.write('hosted server source not found; writing schemas from this repository\n');
+}
 
 const path = join(root, 'spec', 'v1', 'tools.json');
 mkdirSync(dirname(path), { recursive: true });
