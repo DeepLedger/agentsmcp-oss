@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CHECKED_AGAINST, TOOLS } from '../packages/sdk/src/index.ts';
 
 export interface UpstreamCheck {
@@ -109,12 +110,24 @@ function same(label: string, actual: string[] | undefined, expected: string[], m
 const SCHEMA_FILES = ['inbox.ts', 'mcp.ts', 'tasks.ts', 'note-docs.ts', 'crm.ts', 'search.ts', 'goals.ts', 'handoff.ts', 'proposals.ts', 'projects.ts'];
 
 /**
- * Compare this package's tool names and input keys with the hosted server source
- * when this folder still lives inside that repository. A copied-out tree skips the check.
+ * Hosted server `src/` for a maintainer check.
+ * `AGENTSMCP_UPSTREAM_SRC` wins. The other candidate is `src/` next to a
+ * checkout of this tree as `oss/`. Returns undefined when neither is present.
+ */
+export function defaultUpstreamDir(): string | undefined {
+  const fromEnv = process.env.AGENTSMCP_UPSTREAM_SRC?.trim();
+  if (fromEnv) return fromEnv;
+  const nested = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
+  return existsSync(join(nested, 'mcp.ts')) ? nested : undefined;
+}
+
+/**
+ * Compare tool names and input keys in this repository with hosted server source
+ * at `repoSrc` (the directory that contains `mcp.ts`). Missing source is a skip.
  */
 export function checkUpstream(repoSrc: string): UpstreamCheck {
   const mcpPath = join(repoSrc, 'mcp.ts');
-  if (!existsSync(mcpPath)) return { checked: false, reason: 'hosted server source is not next to this package', mismatches: [] };
+  if (!existsSync(mcpPath)) return { checked: false, reason: 'hosted server source was not found', mismatches: [] };
   const files = Object.fromEntries(SCHEMA_FILES.filter(name => existsSync(join(repoSrc, name))).map(name => [name, readFileSync(join(repoSrc, name), 'utf8')]));
   const mcp = files['mcp.ts'] ?? '';
   const mismatches: string[] = [];

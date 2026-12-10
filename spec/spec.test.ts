@@ -3,13 +3,24 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { CHECKED_AGAINST, SPEC_VERSION, TOOLS } from '../packages/sdk/src/index.ts';
-import { checkUpstream } from './check-upstream.ts';
+import { checkUpstream, defaultUpstreamDir } from './check-upstream.ts';
 
-it('matches the hosted server tool names and input keys', () => {
-  const result = checkUpstream(join(import.meta.dirname, '..', '..', 'src'));
+const upstream = defaultUpstreamDir();
+
+it.skipIf(upstream === undefined)('matches the hosted server tool names and input keys', () => {
+  const result = checkUpstream(upstream ?? '');
   expect(result.checked).toBe(true);
   expect(result.mismatches).toEqual([]);
   expect(result.version).toBe(CHECKED_AGAINST);
+});
+
+it('skips the hosted server comparison when that source is absent', () => {
+  const result = checkUpstream(join(import.meta.dirname, 'missing-upstream-src'));
+  expect(result).toEqual({
+    checked: false,
+    reason: 'hosted server source was not found',
+    mismatches: [],
+  });
 });
 
 it('keeps the committed spec aligned with the SDK schemas', () => {

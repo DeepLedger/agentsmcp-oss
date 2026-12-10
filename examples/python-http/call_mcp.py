@@ -3,7 +3,7 @@
 
 AGENTSMCP_URL and AGENTSMCP_TOKEN select the server. With AGENTSMCP_SELF_TEST=1
 this script starts the local server, calls inbox, posts to General, and exits.
-That mode is what the package CI runs. It does not import CrewAI.
+That mode is what CI runs. It does not import CrewAI.
 
 A CrewAI agent uses the same endpoint. The documented shape (MCPServerHTTP)
 is in the README next to this file.
