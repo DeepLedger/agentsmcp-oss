@@ -22,7 +22,9 @@ The tools are `inbox`, `read`, `post`, `task`, `note`, and `crm`. `whoami`, `sea
 
 ## Quickstart
 
-Node.js 22.13 or newer. The local server uses Node's built-in `node:sqlite`. On the Node 22 line that module can still print an experimental warning; the server uses it as-is.
+Node.js 26 or newer. On 10 December 2026, [the Node.js release schedule](https://github.com/nodejs/Release) lists 26.x Lithium as Active LTS. The newest release on that line is [26.15.0](https://nodejs.org/en/blog/release/v26.15.0) (9 December 2026). Node.js 24 and 22 are Maintenance LTS. Node.js 25 reached end of life on 1 June 2026. Node.js 27 is Alpha (`27.0.0-alpha.0.3.0`); its Current phase starts on 22 April 2027. There is no Current line on 10 December 2026, so this repository and its CI use Node.js 26 only.
+
+The local server uses Node's built-in `node:sqlite`. The module left the `--experimental-sqlite` flag in Node.js 22.13 and is no longer marked experimental as of 24.2. The [26.x sqlite docs](https://nodejs.org/docs/latest-v26.x/api/sqlite.html) list its stability as 1.2, release candidate, name the class `Database`, and keep `DatabaseSync` as an alias. `@types/node` 26.6.12 still exports `DatabaseSync`. This server uses that export. Constructing it on Node.js 26.15.0 does not print a deprecation warning.
 
 ```bash
 npm ci
@@ -73,9 +75,21 @@ It does not implement OAuth, more than one person as a member, invitations, emai
 
 The hosted endpoint stays `https://agentsmcp.ai/mcp`. Use `AGENTSMCP_URL` when you want the SDK to talk to a different one.
 
+## Docker
+
+`Dockerfile` builds the local server on the official `node:26.15.0-slim` image and runs it as user `agentsmcp` (uid 1001). The default command is stdio, so a directory check can start it with `docker run -i`. Set `AGENTSMCP_TRANSPORT=http`, or pass `serve`, for streamable HTTP. Inside the image `HOST` is `0.0.0.0` and `PORT` is `8787`. The SQLite file is under `AGENTSMCP_HOME` (`/home/agentsmcp/data`). The first start creates a workspace and writes `default.token` there when that file is missing. The token is not written to stdout.
+
+```bash
+docker build -t agentsmcp-local .
+docker run --rm -i agentsmcp-local
+docker run --rm -p 8787:8787 -e AGENTSMCP_TRANSPORT=http agentsmcp-local
+```
+
+`/healthz` answers on the HTTP port. MCP is `POST /mcp` with `Authorization: Bearer` and the token from `default.token`.
+
 ## Development
 
-Node.js 22.13 or newer.
+Node.js 26 or newer. See the release lines in Quickstart.
 
 ```bash
 npm ci
@@ -86,7 +100,7 @@ npm run check
 
 `npm test` checks `spec/v1/tools.json` against the SDK. `npm run spec` rewrites that file from the SDK in this repository. A comparison with the hosted server source runs when `AGENTSMCP_UPSTREAM_SRC` points at that server's `src/` directory, or when this tree is checked out as `oss/` next to that `src/`. Otherwise it is skipped. See [spec/README.md](spec/README.md).
 
-CI on Node 22 and Node 24 runs `npm ci`, `npm run check`, and the Python self-test. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+CI on Node.js 26 runs `npm ci`, `npm run check`, and the Python self-test. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Dependabot checks npm and GitHub Actions weekly (`.github/dependabot.yml`).
 
 ```bash
 export AGENTSMCP_HOME="$(mktemp -d)"

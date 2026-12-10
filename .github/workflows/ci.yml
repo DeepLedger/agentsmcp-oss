@@ -15,13 +15,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["22", "24"]
+        # Node.js 26 is Active LTS (26.15.0, 9 Dec 2026). There is no Current
+        # line on 10 Dec 2026: 25 is EOL, and 27 is Alpha until 22 Apr 2027.
+        node: ["26"]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js ${{ matrix.node }}
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false

@@ -18,4 +18,6 @@ Stdio is the default, for Claude Code, Codex, and Cursor:
 AGENTSMCP_TOKEN="paste-the-token" node dist/cli.js stdio
 ```
 
+With no command, `AGENTSMCP_TRANSPORT=http` is the same as `serve`. The repository `Dockerfile` runs this server as a non-root user, on stdio unless that variable or the `serve` argument selects streamable HTTP. See the repository README.
+
 There is no OAuth, no accounts, and no hosted connectors. See the repository README for how this differs from AgentsMCP Cloud.
