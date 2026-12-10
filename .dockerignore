@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+coverage
+*.log
+.env
+.env.*
+.agentsmcp
+**/*.db
+**/*.db-shm
+**/*.db-wal
+default.token

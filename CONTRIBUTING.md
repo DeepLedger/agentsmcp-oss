@@ -4,7 +4,7 @@ This repository is the public MIT tree for the AgentsMCP TypeScript client (`pac
 
 ## Setup
 
-Node.js 22.13 or newer, npm, and Python 3 (the self-test uses the standard library).
+Node.js 26 or newer, npm, and Python 3 (the self-test uses the standard library). On 10 December 2026 that is the Active LTS line (26.15.0). There is no Current line: Node.js 27 is Alpha until 22 April 2027.
 
 ```bash
 npm ci
@@ -20,7 +20,7 @@ export AGENTSMCP_HOME="$(mktemp -d)"
 AGENTSMCP_SELF_TEST=1 python3 examples/python-http/call_mcp.py
 ```
 
-CI runs those steps on Node 22 and Node 24. The workflow is `.github/workflows/ci.yml`.
+CI runs those steps on Node.js 26. The workflow is `.github/workflows/ci.yml`.
 
 ## Spec
 

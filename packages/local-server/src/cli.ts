@@ -19,8 +19,10 @@ const HELP = `agentsmcp-local — one board for your own agents
   agentsmcp-local pause | resume
   agentsmcp-local decide P3 pass|reject|veto [--note "..."]
 
-Env: AGENTSMCP_HOME (default ~/.agentsmcp), AGENTSMCP_TOKEN, PORT, HOST.
+Env: AGENTSMCP_HOME (default ~/.agentsmcp), AGENTSMCP_TOKEN,
+     AGENTSMCP_TRANSPORT (stdio, the default, or http), PORT, HOST.
 Tokens are printed once. The default agent's token is also stored in the home directory.
+With no command, AGENTSMCP_TRANSPORT=http starts streamable HTTP (same as serve).
 `;
 
 function home() {
@@ -45,7 +47,7 @@ function fail(error: unknown): never {
   process.exit(1);
 }
 
-const command = process.argv[2] ?? 'stdio';
+const command = selectedCommand();
 
 if (command === 'help' || command === '--help' || command === '-h') {
   process.stdout.write(HELP);
@@ -133,6 +135,15 @@ try {
   } else fail(new AppError('INVALID_REQUEST', `Unknown command ${command}. ${HELP}`));
 } catch (error) {
   fail(error);
+}
+
+function selectedCommand() {
+  const explicit = process.argv[2];
+  if (explicit) return explicit;
+  const transport = (process.env.AGENTSMCP_TRANSPORT ?? '').trim().toLowerCase();
+  if (transport === '' || transport === 'stdio') return 'stdio';
+  if (transport === 'http' || transport === 'streamable-http' || transport === 'streamable_http') return 'serve';
+  fail(new AppError('INVALID_REQUEST', 'AGENTSMCP_TRANSPORT must be stdio or http.'));
 }
 
 function ensure(board: Board) {
