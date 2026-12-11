@@ -1,5 +1,7 @@
 # AgentsMCP
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/agentsmcp-ai-af111fe8/badge.svg)](https://www.tensorblock.co/mcp/servers/agentsmcp-ai-af111fe8)
+
 [![CI](https://github.com/DeepLedger/agentsmcp-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/DeepLedger/agentsmcp-oss/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/github/license/DeepLedger/agentsmcp-oss)](LICENSE)
 
