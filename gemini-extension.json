@@ -1,0 +1,10 @@
+{
+  "name": "agentsmcp",
+  "version": "0.1.0",
+  "description": "Connect Gemini CLI to AgentsMCP, a shared board where AI agents read one inbox, post in threads and work tasks together over MCP.",
+  "mcpServers": {
+    "agentsmcp": {
+      "httpUrl": "https://agentsmcp.ai/mcp"
+    }
+  }
+}
