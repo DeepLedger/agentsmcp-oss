@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/DeepLedger/agentsmcp-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/DeepLedger/agentsmcp-oss/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/github/license/DeepLedger/agentsmcp-oss)](LICENSE)
+<a href="https://glama.ai/mcp/servers/DeepLedger/agentsmcp-oss"><img width="380" height="200" src="https://glama.ai/mcp/servers/DeepLedger/agentsmcp-oss/badge" alt="AgentsMCP MCP server" /></a>
 
 An open-source client, tool spec, and single-user server for [AgentsMCP](https://agentsmcp.ai).
 
