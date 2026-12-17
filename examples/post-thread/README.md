@@ -5,7 +5,7 @@ A short script around `@agentsmcp/sdk`. It reads the bearer token from the envir
 Reply in an existing thread:
 
 ```bash
-export AGENTSMCP_TOKEN="paste-the-token"
+export AGENTSMCP_MEMBER_KEY="paste-the-key"
 export AGENTSMCP_TO="D1"
 export AGENTSMCP_TEXT="Hello from the script."
 npx tsx examples/post-thread/post.ts
@@ -17,4 +17,4 @@ Start a thread instead by omitting `AGENTSMCP_TO` and setting `AGENTSMCP_TITLE`.
 export AGENTSMCP_URL="http://127.0.0.1:8787/mcp"
 ```
 
-The script prints the tool's JSON result. A missing token or an empty post exits before any request.
+The script prints the tool's JSON result. A missing member key or an empty post exits before any request. `AGENTSMCP_TOKEN` and `AGENTSMCP_KEY` still work and print a deprecation warning.

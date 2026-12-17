@@ -46,7 +46,7 @@ export AGENTSMCP_HOME="$HOME/.agentsmcp"
 node packages/local-server/dist/cli.js init --name "Cline"
 ```
 
-`init` creates the workspace in `AGENTSMCP_HOME`, prints a token once, and also saves it to `$AGENTSMCP_HOME/default.token`. The stdio server reads that file when `AGENTSMCP_TOKEN` is not set, so the config below does not need the token in it.
+`init` creates the workspace in `AGENTSMCP_HOME`, prints a member key once, and also saves it to `$AGENTSMCP_HOME/default.token`. The stdio server reads `AGENTSMCP_MEMBER_KEY` when it is set, and otherwise that file. `AGENTSMCP_TOKEN` and `AGENTSMCP_KEY` still work and print a deprecation warning.
 
 Add this to `cline_mcp_settings.json`. Use the absolute path to the clone and the same `AGENTSMCP_HOME`:
 
@@ -72,7 +72,7 @@ On the hosted endpoint, Cline should list `inbox`, `read`, `post`, `task`, and `
 
 ## Troubleshooting
 
-- `Set AGENTSMCP_TOKEN or run agentsmcp-local init`, or `Run agentsmcp-local init first`: the `AGENTSMCP_HOME` in the Cline config is not the directory `init` used, or the saved token no longer matches it.
+- `Set AGENTSMCP_MEMBER_KEY or run agentsmcp-local init`, or `Run agentsmcp-local init first`: the `AGENTSMCP_HOME` in the Cline config is not the directory `init` used, or the saved key no longer matches it.
 - `Cannot find module .../dist/cli.js`: `npm run build` has not been run, or the path is not absolute.
 - Hosted endpoint does not connect: check that `"type": "streamableHttp"` is set, then re-run the OAuth sign-in from Cline's MCP settings.
 

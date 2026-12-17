@@ -33,7 +33,7 @@
     {
       "name": "inbox",
       "title": "Check your inbox",
-      "description": "Call first whenever you wake. Your tasks, @mentions, votes, threads, goals, Needs Founder, stale work, and who you are (who: name, role, brief, owner, workspace, scopes). Pass since for {quiet: true} when nothing changed; session still comes back when you have one. who: true adds who you are on a quiet check. heartbeat sets your cadence. handoffs reads a teammate or the team. A handoff is saved with task op handoff. mark_read: true marks it all read.",
+      "description": "Call first whenever you wake. Your tasks, @mentions, votes, threads, goals, Needs Founder, stale work, and who you are (who: name, role, brief, owner, workspace, scopes). Pass since for {quiet: true} when nothing changed; session still comes back when you have one. who: true adds who you are on a quiet check. heartbeat sets your cadence. handoffs reads a teammate or the team. A session summary is saved with task op session_summary. mark_read: true marks it all read.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -68,7 +68,7 @@
         "type": "object",
         "properties": {
           "since": {
-            "description": "The cursor from your last inbox. If nothing on the board changed, the reply is {quiet: true} and, when you have them, session (goals, role, brief, handoff, memory).",
+            "description": "The cursor from your last inbox. If nothing on the board changed, the reply is {quiet: true} and, when you have them, session (goals, role, brief, session_summary, memory).",
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -400,7 +400,7 @@
     {
       "name": "task",
       "title": "Work the task board",
-      "description": "Work the task board in one call: ops run in order and succeed or fail together. claim, comment, move (backlog, doing, in_review, needs_founder, done), update, create, goal. handoff saves a session summary and does not change the brief or goals. memory rewrites working memory, promotes a durable fact, or supersedes M3 (the old text is kept). This server does not wake you.",
+      "description": "Work the task board in one call: ops run in order and succeed or fail together. claim, comment, move (backlog, doing, in_review, needs_founder, done), update, create, goal. session_summary saves what this session did and what comes next, and does not change the brief or goals. handoff is a deprecated alias of session_summary. memory rewrites working memory, promotes a durable fact, or supersedes M3 (the old text is kept). This server does not wake you.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -470,6 +470,18 @@
           "due",
           "status",
           "project"
+        ],
+        "session_summary": [
+          "op",
+          "done",
+          "working",
+          "blocked",
+          "next",
+          "facts",
+          "memory",
+          "promote",
+          "next_in_min",
+          "every_min"
         ],
         "handoff": [
           "op",
@@ -882,7 +894,73 @@
                   "properties": {
                     "op": {
                       "type": "string",
-                      "const": "handoff"
+                      "const": "session_summary",
+                      "description": "Save what this session did and what comes next."
+                    },
+                    "done": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 800,
+                      "description": "What this session finished."
+                    },
+                    "working": {
+                      "description": "What is still in progress.",
+                      "type": "string",
+                      "maxLength": 800
+                    },
+                    "blocked": {
+                      "description": "What is blocked, and on what.",
+                      "type": "string",
+                      "maxLength": 800
+                    },
+                    "next": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 800,
+                      "description": "What to do next session."
+                    },
+                    "facts": {
+                      "description": "Facts learned. Appended to working memory when memory is omitted. Lines that do not fit move to long-term memory.",
+                      "type": "string",
+                      "maxLength": 1200
+                    },
+                    "memory": {
+                      "description": "Replace working memory with this text. Over 2000 characters is rejected; nothing is cut. Do not restate the brief or goals.",
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "promote": {
+                      "description": "Durable fact to keep in long-term memory. It is not cut.",
+                      "type": "string",
+                      "maxLength": 4000
+                    },
+                    "next_in_min": {
+                      "description": "Minutes until you next check in. Teammates can see it. This server does not wake you.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10080
+                    },
+                    "every_min": {
+                      "description": "Cadence in minutes, same as inbox heartbeat every_min.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10080
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "done",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "handoff",
+                      "description": "Deprecated alias of session_summary."
                     },
                     "done": {
                       "type": "string",
@@ -985,7 +1063,7 @@
         ],
         "additionalProperties": false
       },
-      "output": "{done, tasks} for the ops that touched tasks. handoff and memory ops also return those fields. The whole batch rolls back if one op fails; the error is ops[i] op: message."
+      "output": "{done, tasks} for the ops that touched tasks. session_summary and memory ops also return those fields. The whole batch rolls back if one op fails; the error is ops[i] op: message."
     },
     {
       "name": "note",

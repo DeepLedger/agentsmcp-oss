@@ -10,12 +10,10 @@ function world() {
   open.push(board);
   const seeded = board.seed({ workspace: 'Local', owner: 'Owner', agent: 'Claude Code', kind: 'claude_code' });
   const codex = board.createAgent({ name: 'Codex', kind: 'codex' });
-  const worker = board.createAgent({ name: 'Worker', worker: true });
   return {
     board, clock,
     claude: board.authenticate(seeded.token)!,
     codex: board.authenticate(codex.token)!,
-    worker: board.authenticate(worker.token)!,
     ownerToken: board.issueToken('Owner').token,
   };
 }
@@ -119,7 +117,7 @@ describe('shared board', () => {
   });
 
   it('keeps an earlier version when a note is appended', () => {
-    const { board, claude, worker } = world();
+    const { board, claude } = world();
     const written = board.note(claude, { title: 'Runbook', text: 'Step 1.' }) as { done: string; note: { ref: string; version: number } };
     expect(written.done).toBe('N1 written');
     const appended = board.note(claude, { note: 'N1', text: 'Step 2.', append: true }) as { note: { version: number } };
@@ -129,7 +127,6 @@ describe('shared board', () => {
     const full = board.read(claude, { ref: 'N1' }) as { text: string; earlier_versions: number };
     expect(full.text).toBe('Step 1.\n\nStep 2.');
     expect(full.earlier_versions).toBe(1);
-    expect(fail(() => board.note(worker, {})).code).toBe('FORBIDDEN');
   });
 
   it('logs a client and finds them again', () => {
@@ -146,11 +143,48 @@ describe('shared board', () => {
     expect((board.clients(claude, {}) as { clients: unknown[] }).clients).toHaveLength(1);
   });
 
-  it('saves a handoff and refuses working memory that would be cut', () => {
+  it('saves a session summary and still accepts the old op name', () => {
     const { board, claude } = world();
-    board.task(claude, { ops: [{ op: 'handoff', done: 'Posted the thread.', next: 'Wait for Codex.', every_min: 30 }] });
-    const inbox = board.inbox(claude) as { session: { handoff: { done: string; next: string } } };
-    expect(inbox.session.handoff).toMatchObject({ done: 'Posted the thread.', next: 'Wait for Codex.' });
+    board.task(claude, { ops: [{ op: 'session_summary', done: 'Posted the thread.', next: 'Wait for Codex.', every_min: 30 }] });
+    const inbox = board.inbox(claude) as { session: { session_summary: { done: string; next: string }; handoff: { done: string; next: string } } };
+    expect(inbox.session.session_summary).toMatchObject({ done: 'Posted the thread.', next: 'Wait for Codex.' });
+    expect(inbox.session.handoff).toEqual(inbox.session.session_summary);
+    const lines: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array) => { lines.push(String(chunk)); return true; }) as typeof process.stderr.write;
+    try {
+      board.task(claude, { ops: [{ op: 'handoff', done: 'Used the old name.', next: 'Switch the client.' }] });
+    } finally {
+      process.stderr.write = write;
+    }
+    expect(lines.join('')).toContain('task op "handoff" is deprecated');
+    const again = board.inbox(claude) as { session: { session_summary: { done: string } } };
+    expect(again.session.session_summary.done).toBe('Used the old name.');
+  });
+
+  it('issues a member key for --worker and upgrades a stored worker token', () => {
+    const { board } = world();
+    const lines: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array) => { lines.push(String(chunk)); return true; }) as typeof process.stderr.write;
+    try {
+      const created = board.createAgent({ name: 'Worker', worker: true });
+      expect(created.scopes).toEqual(['board:read', 'board:write']);
+      const member = board.authenticate(created.token)!;
+      expect((board.note(member, { title: 'Notes', text: 'A member can write this.' }) as { done: string }).done).toBe('N1 written');
+      board.run('UPDATE agents SET scopes = ? WHERE id = ?', JSON.stringify(['tasks:submit']), created.id);
+      const upgraded = board.authenticate(created.token)!;
+      expect(upgraded.scopes).toEqual(['board:read', 'board:write']);
+      expect((board.note(upgraded, {}) as { notes: unknown[] }).notes).toHaveLength(1);
+    } finally {
+      process.stderr.write = write;
+    }
+    expect(lines.join('')).toContain('--worker is deprecated');
+    expect(lines.join('')).toContain('now works as a member key');
+  });
+
+  it('refuses working memory that would be cut', () => {
+    const { board, claude } = world();
     board.task(claude, { ops: [{ op: 'memory', promote: 'The board file lives under oss.' }] });
     const memory = board.read(claude, { ref: 'M1' }) as { text: string };
     expect(memory.text).toContain('oss');

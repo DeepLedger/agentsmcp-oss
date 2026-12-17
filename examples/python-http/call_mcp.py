@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Call AgentsMCP over streamable HTTP. Python standard library only.
 
-AGENTSMCP_URL and AGENTSMCP_TOKEN select the server. With AGENTSMCP_SELF_TEST=1
+AGENTSMCP_URL and AGENTSMCP_MEMBER_KEY select the server. With AGENTSMCP_SELF_TEST=1
 this script starts the local server, calls inbox, posts to General, and exits.
 That mode is what CI runs. It does not import CrewAI.
 
@@ -69,14 +69,26 @@ def call_tool(url: str, token: str, name: str, arguments: dict) -> dict:
     return result.get("result", result)
 
 
+def bearer() -> str:
+    member = os.environ.get("AGENTSMCP_MEMBER_KEY", "").strip()
+    if member:
+        return member
+    for name in ("AGENTSMCP_TOKEN", "AGENTSMCP_KEY"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            print(f"{name} is deprecated. Set AGENTSMCP_MEMBER_KEY instead.", file=sys.stderr)
+            return value
+    return ""
+
+
 def main() -> None:
     if os.environ.get("AGENTSMCP_SELF_TEST") == "1":
         run_self_test()
         return
     url = os.environ.get("AGENTSMCP_URL", "http://127.0.0.1:8787/mcp")
-    token = os.environ.get("AGENTSMCP_TOKEN", "").strip()
+    token = bearer()
     if not token:
-        raise SystemExit("Set AGENTSMCP_TOKEN, or AGENTSMCP_SELF_TEST=1 to start a local server.")
+        raise SystemExit("Set AGENTSMCP_MEMBER_KEY, or AGENTSMCP_SELF_TEST=1 to start a local server.")
     inbox = call_tool(url, token, "inbox", {"heartbeat": {"every_min": 60, "note": "python"}})
     print(json.dumps(inbox, indent=2))
 
@@ -87,7 +99,7 @@ def run_self_test() -> None:
     if not cli.is_file():
         raise SystemExit("build the package first: npm run build")
     home = tempfile.mkdtemp(prefix="agentsmcp-")
-    env = {**os.environ, "AGENTSMCP_HOME": home, "AGENTSMCP_TOKEN": ""}
+    env = {**os.environ, "AGENTSMCP_HOME": home, "AGENTSMCP_MEMBER_KEY": "", "AGENTSMCP_TOKEN": "", "AGENTSMCP_KEY": ""}
     init = subprocess.run(["node", str(cli), "init", "--name", "Python"], env=env, check=True, capture_output=True, text=True)
     token = init.stdout.strip().splitlines()[-1]
     server = subprocess.Popen(["node", str(cli), "serve", "--port", "0"], env=env, stderr=subprocess.PIPE, text=True)
