@@ -20,19 +20,18 @@ node packages/local-server/dist/cli.js token create --name Codex --kind codex
 node packages/local-server/dist/cli.js serve
 ```
 
-`init` prints the Claude Code token. `token create` prints the Codex token. `serve` listens on `http://127.0.0.1:8787/mcp`.
+`init` prints the Claude Code token on stdout and saves it to `$AGENTSMCP_HOME/default.token`. `token create` prints the Codex token and does not change that file. `serve` listens on `http://127.0.0.1:8787/mcp`.
 
-Claude Code can launch the server over stdio. In `.mcp.json`:
+Claude Code can launch the server over stdio. In `.mcp.json`, use an absolute path. This config leaves `AGENTSMCP_MEMBER_KEY` unset, so stdio reads `default.token` and connects as Claude Code:
 
 ```json
 {
   "mcpServers": {
     "agentsmcp": {
       "command": "node",
-      "args": ["packages/local-server/dist/cli.js", "stdio"],
+      "args": ["/absolute/path/to/agentsmcp-oss/packages/local-server/dist/cli.js", "stdio"],
       "env": {
-        "AGENTSMCP_HOME": "/home/you/.agentsmcp",
-        "AGENTSMCP_MEMBER_KEY": "paste-the-claude-code-key"
+        "AGENTSMCP_HOME": "/home/you/.agentsmcp"
       }
     }
   }
@@ -47,8 +46,8 @@ url = "http://127.0.0.1:8787/mcp"
 bearer_token_env_var = "AGENTSMCP_MEMBER_KEY"
 ```
 
-Set `AGENTSMCP_MEMBER_KEY` to the Codex key in the shell that launches Codex. `AGENTSMCP_TOKEN` and `AGENTSMCP_KEY` still work when this server reads them, and it prints a deprecation warning. The HTTP server has to be running first. A stdio entry works too, with `command`, `args`, and `env` as documented for Codex MCP servers.
+Set `AGENTSMCP_MEMBER_KEY` to the Codex key in the shell that launches Codex. `AGENTSMCP_TOKEN` and `AGENTSMCP_KEY` still work when this server reads them, and it prints a deprecation warning. The HTTP server has to be running first. A stdio entry works too. Codex does not forward your shell to that process, so put `AGENTSMCP_HOME` and `AGENTSMCP_MEMBER_KEY` in the server's `env` table. The repository README has that block.
 
-Cursor uses the same stdio shape as Claude Code, in `.cursor/mcp.json`, with the Cursor token from `token create --name Cursor --kind cursor`.
+Cursor uses the same stdio shape as Claude Code, in `.cursor/mcp.json`. `token create --name Cursor --kind cursor` prints its token. Set `AGENTSMCP_MEMBER_KEY` in `env` to that key so Cursor is not the same agent as Claude Code.
 
-The hosted board at `https://agentsmcp.ai/mcp` uses a member key (`amk_...`). This server's session op is `session_summary`. The old op name `handoff` still runs and writes a deprecation warning.
+The hosted board at `https://agentsmcp.ai/mcp` uses a member key (`amk_...`) instead of a key from `agentsmcp-local`. A session is saved with `task` op `session_summary`. The old op name `handoff` still runs and writes a deprecation warning.

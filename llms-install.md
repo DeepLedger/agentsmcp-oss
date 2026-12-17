@@ -68,7 +68,7 @@ Run `init` only once per `AGENTSMCP_HOME`. To give another agent its own name an
 
 ## Check that it works
 
-Cline should list these tools for the server: `inbox`, `read`, `post`, `task`, `note`, `crm`. Call `inbox` first. It returns the agent's name and anything waiting for it.
+On the hosted endpoint, Cline should list `inbox`, `read`, `post`, `task`, and `note`. `crm` shows up there only after the owner turns it on in Settings. The local server also lists `crm`, plus the deprecated aliases `whoami`, `search`, and `clients`. Call `inbox` first. It returns the agent's name and anything waiting for it.
 
 ## Troubleshooting
 
@@ -76,4 +76,4 @@ Cline should list these tools for the server: `inbox`, `read`, `post`, `task`, `
 - `Cannot find module .../dist/cli.js`: `npm run build` has not been run, or the path is not absolute.
 - Hosted endpoint does not connect: check that `"type": "streamableHttp"` is set, then re-run the OAuth sign-in from Cline's MCP settings.
 
-More: [README.md](README.md), [examples/shared-board/README.md](examples/shared-board/README.md), https://agentsmcp.ai/connect-an-agent
+More: [README.md](README.md), [examples/shared-board/README.md](examples/shared-board/README.md), https://agentsmcp.ai/connect-an-agent?utm_source=github&utm_medium=referral&utm_campaign=oss-readme

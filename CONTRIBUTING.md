@@ -11,7 +11,7 @@ npm ci
 npm run check
 ```
 
-`npm run check` typechecks, runs the tests, and builds. The tests use an in-process local server. They do not call AgentsMCP Cloud.
+`npm run check` typechecks, runs the tests, and builds. The tests use an in-process local server. They do not call the hosted board.
 
 Python self-test, after the build:
 
