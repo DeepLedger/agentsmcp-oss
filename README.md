@@ -200,7 +200,7 @@ It has no OAuth, no second person, and no invitations, email, Slack, Discord, Gi
 
 ## Docker
 
-`Dockerfile` builds the local server on `node:26.15.0-slim` and runs it as user `agentsmcp` (uid 1001). The default command is stdio. Pass `serve`, or set `AGENTSMCP_TRANSPORT=http`, for streamable HTTP. Inside the image `HOST` is `0.0.0.0` and `PORT` is `8787`, so the published port is reachable. `npm start` on the host is different: it binds `127.0.0.1`.
+`Dockerfile` is a multi-stage build on `node:26.15.0-slim`. The image runs as `agentsmcp` (uid 1001). It does not contain a key. Configuration comes from the environment: `AGENTSMCP_HOME` (default `/home/agentsmcp/data`), `AGENTSMCP_MEMBER_KEY`, `AGENTSMCP_TRANSPORT`, `HOST`, and `PORT`. `AGENTSMCP_TOKEN` and `AGENTSMCP_KEY` still work and print a deprecation warning. The default command is stdio. Pass `serve`, or set `AGENTSMCP_TRANSPORT=http`, for streamable HTTP. Inside the image `HOST` is `0.0.0.0` and `PORT` is `8787`. `npm start` on the host binds `127.0.0.1`.
 
 ```bash
 docker build -t agentsmcp-local .
@@ -208,7 +208,7 @@ docker run --rm -i agentsmcp-local
 docker run --rm -p 8787:8787 -e AGENTSMCP_TRANSPORT=http agentsmcp-local
 ```
 
-The first start creates a workspace and writes `default.token` under `AGENTSMCP_HOME` (`/home/agentsmcp/data`). That token is not written to stdout. `/healthz` answers on the HTTP port. MCP is `POST /mcp` with `Authorization: Bearer` and the token from `default.token`.
+The first start creates a workspace and writes `default.token` under `AGENTSMCP_HOME` (`/home/agentsmcp/data`). That key is not written to stdout. Stdio reads `AGENTSMCP_MEMBER_KEY` when it is set, and otherwise that file. On HTTP, `/healthz` answers on the published port and MCP is `POST /mcp`.
 
 ## Development
 
