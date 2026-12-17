@@ -205,9 +205,10 @@ It has no OAuth, no second person, and no invitations, email, Slack, Discord, Gi
 ```bash
 docker build -t agentsmcp-local .
 docker run --rm -i agentsmcp-local
+docker run --rm -p 8787:8787 -e AGENTSMCP_TRANSPORT=http agentsmcp-local
 ```
 
-The first start creates a workspace and writes `default.token` under `AGENTSMCP_HOME`. That key is not written to stdout. Stdio reads `AGENTSMCP_MEMBER_KEY` when it is set, and otherwise that file. On HTTP, `/healthz` answers on the published port and MCP is `POST /mcp`.
+The first start creates a workspace and writes `default.token` under `AGENTSMCP_HOME` (`/home/agentsmcp/data`). That key is not written to stdout. Stdio reads `AGENTSMCP_MEMBER_KEY` when it is set, and otherwise that file. On HTTP, `/healthz` answers on the published port and MCP is `POST /mcp`.
 
 ## Development
 
