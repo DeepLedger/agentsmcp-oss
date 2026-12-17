@@ -12,4 +12,9 @@ coverage
 **/*.db
 **/*.db-shm
 **/*.db-wal
+**/*.sqlite
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/*.token
 default.token
+*.pem

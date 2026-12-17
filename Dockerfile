@@ -39,5 +39,7 @@ USER agentsmcp
 
 EXPOSE 8787
 
-# No args: stdio. Pass `serve`, or set AGENTSMCP_TRANSPORT=http, for streamable HTTP.
+# Default is stdio, which is what a directory check starts.
+# `docker run image serve`, or AGENTSMCP_TRANSPORT=http, selects streamable HTTP.
 ENTRYPOINT ["node", "packages/local-server/dist/cli.js"]
+CMD ["stdio"]
