@@ -126,7 +126,8 @@ export class Board {
       const projectId = opts.project ? this.projectForCreate(this.ownerActor(), opts.project).id : null;
       const token = mintToken();
       const id = randomUUID();
-      const scopes = opts.worker ? ['tasks:submit'] : ['board:read', 'board:write'];
+      if (opts.worker) process.stderr.write('--worker is deprecated. This token is a member key.\n');
+      const scopes = ['board:read', 'board:write'];
       this.run(`INSERT INTO agents (id, name, kind, role, brief, token_hash, scopes, default_project_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
         id, opts.name, kind, opts.role ?? null, opts.brief ?? null, hashToken(token), JSON.stringify(scopes), projectId, this.now());
       return { id, token, name: opts.name, scopes };
@@ -150,7 +151,14 @@ export class Board {
     if (!this.ready()) return undefined;
     const agent = this.get<Agent>('SELECT * FROM agents WHERE token_hash = ? AND retired_at IS NULL', hashToken(token.trim()));
     if (!agent) return undefined;
-    return { agentId: agent.id, scopes: json<string[]>(agent.scopes, []) };
+    let scopes = json<string[]>(agent.scopes, []);
+    const legacyWorker = scopes.includes('tasks:submit') && !scopes.some(scope => scope === 'board:read' || scope === 'board:write');
+    if (legacyWorker) {
+      scopes = ['board:read', 'board:write'];
+      this.run('UPDATE agents SET scopes = ? WHERE id = ?', JSON.stringify(scopes), agent.id);
+      process.stderr.write(`The token for ${agent.name} was a worker token. It now works as a member key.\n`);
+    }
+    return { agentId: agent.id, scopes };
   }
   setPaused(paused: boolean) { this.meta(); this.run('UPDATE meta SET paused = ? WHERE id = 1', paused ? 1 : 0); }
   setWorkspace(name: string) {
@@ -208,12 +216,13 @@ export class Board {
       ownerId: owner?.id,
     };
   }
-  member(actor: Actor) { return actor.scopes.some(scope => scope === 'board:read' || scope === 'board:write'); }
+  member(actor: Actor) { return actor.scopes.some(scope => scope === 'board:read' || scope === 'board:write' || scope === 'tasks:submit'); }
+  writer(actor: Actor) { return actor.scopes.some(scope => scope === 'board:write' || scope === 'tasks:submit'); }
   requireMember(actor: Actor) {
-    if (!this.member(actor)) throw new AppError('FORBIDDEN', 'This connection is a worker; it reads only its own tasks.', 403);
+    if (!this.member(actor)) throw new AppError('FORBIDDEN', 'This connection cannot read the board.', 403);
   }
   requireWriter(actor: Actor) {
-    if (!actor.scopes.includes('board:write')) throw new AppError('FORBIDDEN', 'Only members can change the board.', 403);
+    if (!this.writer(actor)) throw new AppError('FORBIDDEN', 'Only members can change the board.', 403);
   }
   repliesToday(agentId: string) {
     const since = startOfLocalDay(this.now(), this.zone());
@@ -399,13 +408,13 @@ export class Board {
   assertCanEdit(actor: Actor, task: Task) {
     this.assertLive(task);
     if (CLOSED_STATUSES.has(task.status)) throw new AppError('TASK_CLOSED', 'This task is closed. Create a follow-up instead.', 409);
-    if (!actor.scopes.includes('board:write') && task.assignee !== actor.agentId) {
+    if (!this.writer(actor) && task.assignee !== actor.agentId) {
       throw new AppError('FORBIDDEN', "Only the task's owner or a member can change it.", 403);
     }
   }
   assertCanReadTask(actor: Actor, task: Task) {
     if (!this.member(actor) && task.assignee !== actor.agentId) {
-      throw new AppError('FORBIDDEN', 'This connection is a worker; it reads only its own tasks.', 403);
+      throw new AppError('FORBIDDEN', 'This connection cannot read that task.', 403);
     }
   }
 
@@ -572,6 +581,7 @@ export class Board {
       role: agent.role ?? undefined, note: agent.status_note ?? undefined, every_min: agent.cadence_min ?? undefined,
       next_in: nextIn !== undefined && nextIn >= 0 ? nextIn : undefined,
       next_check_in: handoff?.next_check_at ? Math.max(0, Math.round((handoff.next_check_at - now) / 60000)) : undefined,
+      session_summary: handoff ? snippet(handoff.next) : undefined,
       handoff: handoff ? snippet(handoff.next) : undefined, stale: isStale(agent, now) ? true : undefined,
     });
   }
@@ -738,11 +748,11 @@ export class Board {
         }
       }
       const tasks = touched.map(id => this.taskView(this.get<Task>('SELECT * FROM tasks WHERE id = ?', id)!));
-      return compact({ done, tasks, ...(saved ?? {}) }) as { done: string[]; tasks: Record<string, unknown>[]; handoff?: unknown; memory?: string };
+      return compact({ done, tasks, ...(saved ?? {}) }) as { done: string[]; tasks: Record<string, unknown>[]; session_summary?: unknown; handoff?: unknown; memory?: string };
     });
   }
   private applyTask(actor: Actor, op: ReturnType<typeof taskBatchSchema.parse>['ops'][number]): { id?: string; note: string; saved?: Record<string, unknown> } {
-    if (op.op === 'handoff' || op.op === 'memory') {
+    if (op.op === 'session_summary' || op.op === 'handoff' || op.op === 'memory') {
       const saved = applySession(this, actor, op);
       return { note: saved.note, saved: saved.extra };
     }
@@ -809,13 +819,13 @@ export class Board {
           ? `${owner.name} owns this task but has not checked in for ${when}. Claim with take_over: true to take it over.`
           : `${owner.name} owns this task (last seen ${when} ago). Post on it to coordinate, or hand off a follow-up.`, 409);
       }
-      if (!actor.scopes.includes('board:write')) throw new AppError('FORBIDDEN', 'Only members can take over a task.', 403);
+      if (!this.writer(actor)) throw new AppError('FORBIDDEN', 'Only members can take over a task.', 403);
       if (task.status !== 'in_progress' || !isStale(owner, this.now())) {
         throw new AppError('NOT_STALE', `${owner.name} was last seen ${when} ago${owner.cadence_min ? ` and checks in every ${owner.cadence_min} min` : ''}. Only work in Doing whose owner stopped checking in can be taken over.`, 409);
       }
       previous = owner;
-    } else if (!task.assignee && !actor.scopes.includes('board:write')) {
-      throw new AppError('FORBIDDEN', 'Workers cannot claim unassigned tasks.', 403);
+    } else if (!task.assignee && !this.writer(actor)) {
+      throw new AppError('FORBIDDEN', 'Only members can claim an unassigned task.', 403);
     }
     this.run("UPDATE tasks SET assignee = ?, status = 'in_progress', updated_at = ? WHERE id = ?", me.id, this.now(), task.id);
     if (previous) {
@@ -976,6 +986,6 @@ export class Board {
   }
 }
 
-function sessionMatters(session: { role?: string | null; brief?: string | null; goals?: unknown[]; handoff?: unknown; memory?: string; long_term?: string }) {
-  return Boolean(session.role || session.brief || session.goals?.length || session.handoff || session.memory || (session.long_term && !session.long_term.startsWith('No long-term')));
+function sessionMatters(session: { role?: string | null; brief?: string | null; goals?: unknown[]; session_summary?: unknown; handoff?: unknown; memory?: string; long_term?: string }) {
+  return Boolean(session.role || session.brief || session.goals?.length || session.session_summary || session.handoff || session.memory || (session.long_term && !session.long_term.startsWith('No long-term')));
 }

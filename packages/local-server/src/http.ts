@@ -58,7 +58,7 @@ async function handle(board: Board, req: IncomingMessage, res: ServerResponse, h
   const actor = token ? board.authenticate(token) : undefined;
   if (!actor) {
     res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' });
-    res.end(JSON.stringify({ error: 'UNAUTHORIZED', message: 'Provide Authorization: Bearer and a token from agentsmcp-local token create.' }));
+    res.end(JSON.stringify({ error: 'UNAUTHORIZED', message: 'Provide Authorization: Bearer and a member key from agentsmcp-local token create.' }));
     return;
   }
   const now = Date.now();

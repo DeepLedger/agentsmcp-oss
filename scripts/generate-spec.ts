@@ -61,7 +61,7 @@ const outputNotes: Record<string, string> = {
   inbox: 'me, cursor, and on a full wake the lists (my_tasks, mentions, threads, votes_needed, goals, needs_founder, needs_review, up_for_grabs, follow_ups, stale, team), who, and session. since returns {quiet: true} when nothing another teammate wrote is newer than that cursor.',
   post: 'A new thread returns {thread, title}. A reply returns {posted}. A proposal returns {proposal, in, quorum, closes_at, eligible}. A vote returns {voted, choice, tally, status}.',
   read: 'One record (posts for a thread or task, text for a note, tally for a proposal) or {results} when q is set. Opening a record marks it read.',
-  task: '{done, tasks} for the ops that touched tasks. handoff and memory ops also return those fields. The whole batch rolls back if one op fails; the error is ops[i] op: message.',
+  task: '{done, tasks} for the ops that touched tasks. session_summary and memory ops also return those fields. The whole batch rolls back if one op fails; the error is ops[i] op: message.',
   note: 'A write returns {done, note} without the markdown. A list returns {notes}. read N3 returns text and version.',
   crm: 'A list returns {clients}. ops return {done, clients}. read C4 returns the client, contacts, and conversations.',
   search: '{results} of {ref, kind, title, snippet, at}. A decided proposal includes decided, for example "passed 2-0 on 2026-06-01".',

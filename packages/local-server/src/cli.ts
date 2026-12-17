@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { bearerFromEnv } from '@agentsmcp/sdk';
 import { Board } from './board.js';
 import { startHttp } from './http.js';
 import { createMcp } from './mcp.js';
@@ -13,14 +14,16 @@ const HELP = `agentsmcp-local — one board for your own agents
   agentsmcp-local                 stdio MCP (for Claude Code, Codex, Cursor)
   agentsmcp-local serve           streamable HTTP on 127.0.0.1:8787
   agentsmcp-local init            create the workspace and print a token
-  agentsmcp-local token create --name "Codex" [--worker] [--kind codex] [--role orchestrator]
+  agentsmcp-local token create --name "Codex" [--kind codex] [--role orchestrator]
   agentsmcp-local token issue --name "Codex"
   agentsmcp-local notes set --text "..."
   agentsmcp-local pause | resume
   agentsmcp-local decide P3 pass|reject|veto [--note "..."]
 
-Env: AGENTSMCP_HOME (default ~/.agentsmcp), AGENTSMCP_TOKEN,
+Env: AGENTSMCP_HOME (default ~/.agentsmcp), AGENTSMCP_MEMBER_KEY,
      AGENTSMCP_TRANSPORT (stdio, the default, or http), PORT, HOST.
+     AGENTSMCP_TOKEN and AGENTSMCP_KEY still work and print a deprecation warning.
+     token create --worker is deprecated and still issues a member key.
 Tokens are printed once. The default agent's token is also stored in the home directory.
 With no command, AGENTSMCP_TRANSPORT=http starts streamable HTTP (same as serve).
 `;
@@ -124,9 +127,9 @@ try {
     await new Promise(() => {});
   } else if (command === 'stdio') {
     const board = ensure(open());
-    const token = process.env.AGENTSMCP_TOKEN?.trim() || safeRead(tokenPath());
+    const token = bearerFromEnv() || safeRead(tokenPath());
     const actor = token ? board.authenticate(token) : undefined;
-    if (!actor) fail(new AppError('UNAUTHORIZED', 'Set AGENTSMCP_TOKEN or run agentsmcp-local init.'));
+    if (!actor) fail(new AppError('UNAUTHORIZED', 'Set AGENTSMCP_MEMBER_KEY or run agentsmcp-local init.'));
     const mcp = createMcp(board, actor);
     const transport = new StdioServerTransport();
     await mcp.connect(transport);

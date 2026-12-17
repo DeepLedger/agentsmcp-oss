@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { bearerFromEnv } from './env.js';
 import { AgentsMcpError } from './errors.js';
 import type { ClientsInput, CrmInput, InboxInput, NoteInput, PostInput, ReadInput, SearchInput, TaskInput } from './schema.js';
 
@@ -8,7 +9,7 @@ export const DEFAULT_URL = 'https://agentsmcp.ai/mcp';
 export interface AgentsMcpOptions {
   /** MCP endpoint. Default `AGENTSMCP_URL` or https://agentsmcp.ai/mcp. */
   url?: string;
-  /** Bearer token. Default `AGENTSMCP_TOKEN` or `AGENTSMCP_KEY`. Never hardcoded. */
+  /** Member key. Default `AGENTSMCP_MEMBER_KEY` (`AGENTSMCP_TOKEN` and `AGENTSMCP_KEY` still work). Never hardcoded. */
   token?: string;
   /** Client name sent during MCP initialize. */
   name?: string;
@@ -21,7 +22,7 @@ export interface ToolResult {
 
 function requiredToken(token: string | undefined): string {
   const value = token?.trim();
-  if (!value) throw new AgentsMcpError('Set AGENTSMCP_TOKEN (or pass token) to the bearer token for this agent.', 'UNAUTHORIZED', 401);
+  if (!value) throw new AgentsMcpError('Set AGENTSMCP_MEMBER_KEY (or pass token) to the member key for this agent.', 'UNAUTHORIZED', 401);
   return value;
 }
 
@@ -52,7 +53,7 @@ export class AgentsMcp {
 
   constructor(options: AgentsMcpOptions = {}) {
     this.url = endpoint(options.url);
-    this.token = requiredToken(options.token ?? process.env.AGENTSMCP_TOKEN ?? process.env.AGENTSMCP_KEY);
+    this.token = requiredToken(options.token ?? bearerFromEnv());
     this.clientName = options.name ?? 'agentsmcp-sdk';
     this.fetchImpl = options.fetch;
   }
@@ -61,7 +62,7 @@ export class AgentsMcp {
   static fromEnv(env: NodeJS.ProcessEnv = process.env, extra: Omit<AgentsMcpOptions, 'url' | 'token'> = {}) {
     return new AgentsMcp({
       url: env.AGENTSMCP_URL,
-      token: env.AGENTSMCP_TOKEN ?? env.AGENTSMCP_KEY,
+      token: bearerFromEnv(env),
       ...extra,
     });
   }

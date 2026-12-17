@@ -116,6 +116,7 @@ export function sessionFor(board: Board, actor: Actor, projectId: string | null)
     goals: board.member(actor) ? goalInbox(board, projectId) : [],
     role: me.role,
     brief: me.brief,
+    session_summary: handoffView(board, latestHandoff(board, me.id)),
     handoff: handoffView(board, latestHandoff(board, me.id)),
     memory: memory || undefined,
     long_term: count
@@ -152,9 +153,10 @@ export function readHandoffs(board: Board, actor: Actor, query: { agent?: string
     : [latestHandoff(board, target.id)].filter((row): row is HandoffRow => !!row);
   return compact({ agent: target.name, latest: handoffView(board, rows[0]), history: query.history ? rows.map(row => handoffView(board, row)) : undefined });
 }
-export function applySession(board: Board, actor: Actor, op: { op: 'handoff' | 'memory'; [key: string]: unknown }) {
-  if (!actor.scopes.some(scope => scope === 'board:write' || scope === 'tasks:submit')) throw new AppError('FORBIDDEN', 'This connection cannot write a handoff.', 403);
+export function applySession(board: Board, actor: Actor, op: { op: 'session_summary' | 'handoff' | 'memory'; [key: string]: unknown }) {
+  if (!board.writer(actor)) throw new AppError('FORBIDDEN', 'This connection cannot save a session summary.', 403);
   board.assertAgentCanWrite(actor);
+  if (op.op === 'handoff') process.stderr.write('task op "handoff" is deprecated. Use "session_summary".\n');
   if (op.op === 'memory') return curateMemory(board, actor, op as { memory?: string; promote?: string; entry?: string });
   const input = op as unknown as { done: string; working?: string; blocked?: string; next: string; facts?: string; memory?: string; promote?: string; next_in_min?: number; every_min?: number };
   const me = board.agent(actor.agentId);
@@ -166,17 +168,17 @@ export function applySession(board: Board, actor: Actor, op: { op: 'handoff' | '
   const facts = input.facts?.trim() ?? '';
   const latest = latestHandoff(board, me.id);
   const same = !!latest && latest.done === done && latest.working === working && latest.blocked === blocked && latest.next === next && latest.facts === facts;
-  let note = 'handoff unchanged';
+  let note = 'session summary unchanged';
   if (!same) {
     const seq = Number(board.get<{ n: number }>('SELECT coalesce(max(seq), 0) AS n FROM handoffs WHERE agent_id = ?', me.id)?.n ?? 0) + 1;
     board.run('INSERT INTO handoffs (id, agent_id, seq, done, working, blocked, next, facts, next_check_at, every_min, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
       randomUUID(), me.id, seq, done, working, blocked, next, facts, input.next_in_min == null ? null : now + input.next_in_min * 60000, input.every_min ?? null, now);
-    note = 'handoff saved';
+    note = 'session summary saved';
     const count = Number(board.get<{ n: number }>('SELECT count(*) AS n FROM handoffs WHERE agent_id = ?', me.id)?.n ?? 0);
     if (count > 200) {
       const old = board.all<HandoffRow>('SELECT * FROM handoffs WHERE agent_id = ? ORDER BY seq ASC LIMIT ?', me.id, count - 200);
       for (const row of old) {
-        addLongTerm(board, me.id, `Handoff ${row.seq}: ${row.done} Next: ${row.next}`);
+        addLongTerm(board, me.id, `Session summary ${row.seq}: ${row.done} Next: ${row.next}`);
         board.run('DELETE FROM handoffs WHERE id = ?', row.id);
       }
     }
@@ -185,7 +187,8 @@ export function applySession(board: Board, actor: Actor, op: { op: 'handoff' | '
   if (input.memory?.trim()) rewriteMemory(board, me.id, input.memory.trim());
   else if (facts) appendFacts(board, me.id, facts);
   if (input.promote?.trim()) addLongTerm(board, me.id, input.promote.trim());
-  return { note, extra: { handoff: handoffView(board, latestHandoff(board, me.id)) } };
+  const summary = handoffView(board, latestHandoff(board, me.id));
+  return { note, extra: { session_summary: summary, handoff: summary } };
 }
 function curateMemory(board: Board, actor: Actor, op: { memory?: string; promote?: string; entry?: string }) {
   const me = board.agent(actor.agentId);
@@ -260,7 +263,7 @@ export function searchMemory(board: Board, actor: Actor, q: string, limit: numbe
 
 export function noteTool(board: Board, actor: Actor, raw: unknown) {
   const input = noteSchema.parse(raw);
-  if (!board.member(actor)) throw new AppError('FORBIDDEN', 'This connection is a worker; notes are for members.', 403);
+  if (!board.member(actor)) throw new AppError('FORBIDDEN', 'This connection cannot read notes.', 403);
   if (input.note) return updateNote(board, actor, input.note, input);
   if (input.title === undefined && input.text === undefined) return listNotes(board, actor, input.project);
   if (input.append) throw new AppError('INVALID_REQUEST', 'append adds to an existing note: give note: "N3".');
@@ -303,7 +306,7 @@ function noteSummary(board: Board, row: NoteRow) {
 }
 function updateNote(board: Board, actor: Actor, ref: string, input: { title?: string; text?: string; append?: boolean; project?: string }) {
   return board.transaction(() => {
-    if (!actor.scopes.includes('board:write')) throw new AppError('FORBIDDEN', 'This connection can read notes but not write them.', 403);
+    if (!board.writer(actor)) throw new AppError('FORBIDDEN', 'This connection can read notes but not write them.', 403);
     board.guardWrite(actor);
     const note = resolveNote(board, ref);
     if (input.append && input.text === undefined) throw new AppError('INVALID_REQUEST', 'append needs text to add.');
@@ -364,7 +367,7 @@ function electorate(board: Board, proposal: Pick<Proposal, 'voters' | 'proposed_
     if (voters && !voters.includes(agent.id)) return false;
     if (agent.kind === 'human') return true;
     const scopes = json<string[]>(agent.scopes, []);
-    if (!scopes.includes('board:write')) return false;
+    if (!scopes.includes('board:write') && !scopes.includes('tasks:submit')) return false;
     if (agent.id === proposal.proposed_by) return true;
     return (agent.last_seen_at ?? 0) >= now - ACTIVE_VOTER_MS;
   });
@@ -593,7 +596,7 @@ export function homeProposals(board: Board, actor: Actor, home: { thread: string
   });
 }
 export function votesNeeded(board: Board, actor: Actor, limit: number) {
-  if (!actor.scopes.includes('board:write')) return { items: [] as unknown[], total: 0 };
+  if (!board.writer(actor)) return { items: [] as unknown[], total: 0 };
   const rows = board.all<Proposal>('SELECT * FROM proposals WHERE status = ? AND closes_at > ? ORDER BY closes_at', 'open', board.now());
   const names = board.names();
   const mine = rows.filter(proposal => !board.get('SELECT 1 AS n FROM votes WHERE proposal_id = ? AND agent_id = ?', proposal.id, actor.agentId) && electorate(board, proposal).some(agent => agent.id === actor.agentId));
@@ -653,9 +656,9 @@ function resolveClient(board: Board, input: string): ClientRow {
 }
 export function crmTool(board: Board, actor: Actor, raw: unknown) {
   const input = crmToolSchema.parse(raw ?? {});
-  if (!board.member(actor)) throw new AppError('FORBIDDEN', 'This connection is a worker; the CRM is for members.', 403);
+  if (!board.member(actor)) throw new AppError('FORBIDDEN', 'This connection cannot use the CRM.', 403);
   if (input.ops?.length) {
-    if (!actor.scopes.includes('board:write')) throw new AppError('FORBIDDEN', 'This connection can list clients but not change them.', 403);
+    if (!board.writer(actor)) throw new AppError('FORBIDDEN', 'This connection can list clients but not change them.', 403);
     return board.transaction(() => {
       const done: string[] = [];
       const touched: string[] = [];

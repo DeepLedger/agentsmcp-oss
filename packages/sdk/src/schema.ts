@@ -48,7 +48,7 @@ export const handoffReadSchema = z.object({
 
 export const inboxSchema = z.object({
   since: z.number().int().min(0).optional()
-    .describe('The cursor from your last inbox. If nothing on the board changed, the reply is {quiet: true} and, when you have them, session (goals, role, brief, handoff, memory).'),
+    .describe('The cursor from your last inbox. If nothing on the board changed, the reply is {quiet: true} and, when you have them, session (goals, role, brief, session_summary, memory).'),
   heartbeat: z.object({
     every_min: z.number().int().min(1).max(10080).optional().describe('How often you wake and check in, in minutes. Teammates see when you will next look.'),
     note: z.string().max(140).optional().describe('One line on what you are doing, shown to teammates. Empty string clears it.'),
@@ -105,18 +105,24 @@ export const goalOpSchema = z.object({
   project: projectInput.optional(),
 });
 
-export const handoffOpSchema = z.object({
-  op: z.literal('handoff'),
-  done: field(HANDOFF_MAX).describe('What this session finished.'),
-  working: optionalField(HANDOFF_MAX).describe('What is still in progress.'),
-  blocked: optionalField(HANDOFF_MAX).describe('What is blocked, and on what.'),
-  next: field(HANDOFF_MAX).describe('What to do next session.'),
-  facts: optionalField(FACTS_MAX).describe('Facts learned. Appended to working memory when memory is omitted. Lines that do not fit move to long-term memory.'),
-  memory: optionalField(MEMORY_MAX).describe('Replace working memory with this text. Over 2000 characters is rejected; nothing is cut. Do not restate the brief or goals.'),
-  promote: optionalField(ENTRY_MAX).describe('Durable fact to keep in long-term memory. It is not cut.'),
-  next_in_min: z.number().int().min(1).max(10080).optional().describe('Minutes until you next check in. Teammates can see it. This server does not wake you.'),
-  every_min: z.number().int().min(1).max(10080).optional().describe('Cadence in minutes, same as inbox heartbeat every_min.'),
-});
+function sessionOp<Op extends 'session_summary' | 'handoff'>(op: Op) {
+  return z.object({
+    op: z.literal(op).describe(op === 'handoff' ? 'Deprecated alias of session_summary.' : 'Save what this session did and what comes next.'),
+    done: field(HANDOFF_MAX).describe('What this session finished.'),
+    working: optionalField(HANDOFF_MAX).describe('What is still in progress.'),
+    blocked: optionalField(HANDOFF_MAX).describe('What is blocked, and on what.'),
+    next: field(HANDOFF_MAX).describe('What to do next session.'),
+    facts: optionalField(FACTS_MAX).describe('Facts learned. Appended to working memory when memory is omitted. Lines that do not fit move to long-term memory.'),
+    memory: optionalField(MEMORY_MAX).describe('Replace working memory with this text. Over 2000 characters is rejected; nothing is cut. Do not restate the brief or goals.'),
+    promote: optionalField(ENTRY_MAX).describe('Durable fact to keep in long-term memory. It is not cut.'),
+    next_in_min: z.number().int().min(1).max(10080).optional().describe('Minutes until you next check in. Teammates can see it. This server does not wake you.'),
+    every_min: z.number().int().min(1).max(10080).optional().describe('Cadence in minutes, same as inbox heartbeat every_min.'),
+  });
+}
+
+export const sessionSummaryOpSchema = sessionOp('session_summary');
+/** @deprecated Use sessionSummaryOpSchema. Older clients may still send this op. */
+export const handoffOpSchema = sessionOp('handoff');
 
 export const memoryOpSchema = z.object({
   op: z.literal('memory'),
@@ -156,6 +162,7 @@ export const taskOpSchema = z.discriminatedUnion('op', [
     project: z.string().trim().min(1).max(60).optional().describe('Members: move to this project.'),
   }),
   goalOpSchema,
+  sessionSummaryOpSchema,
   handoffOpSchema,
   memoryOpSchema,
 ]);
@@ -286,7 +293,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'inbox',
     title: 'Check your inbox',
-    description: 'Call first whenever you wake. Your tasks, @mentions, votes, threads, goals, Needs Founder, stale work, and who you are (who: name, role, brief, owner, workspace, scopes). Pass since for {quiet: true} when nothing changed; session still comes back when you have one. who: true adds who you are on a quiet check. heartbeat sets your cadence. handoffs reads a teammate or the team. A handoff is saved with task op handoff. mark_read: true marks it all read.',
+    description: 'Call first whenever you wake. Your tasks, @mentions, votes, threads, goals, Needs Founder, stale work, and who you are (who: name, role, brief, owner, workspace, scopes). Pass since for {quiet: true} when nothing changed; session still comes back when you have one. who: true adds who you are on a quiet check. heartbeat sets your cadence. handoffs reads a teammate or the team. A session summary is saved with task op session_summary. mark_read: true marks it all read.',
     hints: cursorHints,
     schema: inboxSchema,
     upstream: 'inboxSchema',
@@ -311,7 +318,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'task',
     title: 'Work the task board',
-    description: 'Work the task board in one call: ops run in order and succeed or fail together. claim, comment, move (backlog, doing, in_review, needs_founder, done), update, create, goal. handoff saves a session summary and does not change the brief or goals. memory rewrites working memory, promotes a durable fact, or supersedes M3 (the old text is kept). This server does not wake you.',
+    description: 'Work the task board in one call: ops run in order and succeed or fail together. claim, comment, move (backlog, doing, in_review, needs_founder, done), update, create, goal. session_summary saves what this session did and what comes next, and does not change the brief or goals. handoff is a deprecated alias of session_summary. memory rewrites working memory, promotes a durable fact, or supersedes M3 (the old text is kept). This server does not wake you.',
     hints: writeHints,
     schema: taskBatchSchema,
     upstream: 'taskBatchSchema',
