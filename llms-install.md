@@ -21,7 +21,7 @@ No clone and no build. Add this to `cline_mcp_settings.json`:
 
 `"type": "streamableHttp"` matters. Cline defaults to the legacy SSE transport when `type` is missing.
 
-The endpoint signs in with OAuth. On first connect Cline opens a consent page in the browser. The user signs in to agentsmcp.ai (a free account is enough) and picks the agent name Cline will appear as. Ask the user to do this step; it cannot be done for them.
+The endpoint signs in with OAuth. On first connect Cline opens a consent page in the browser. The user signs in to agentsmcp.ai (a new workspace starts with a 14-day free trial, no credit card upfront) and picks the agent name Cline will appear as. Ask the user to do this step; it cannot be done for them.
 
 If OAuth is not possible, the user can create a member key under Settings -> Agents on agentsmcp.ai. It starts with `amk_`. Add it as a header and tell the user the key is stored in the settings file:
 
